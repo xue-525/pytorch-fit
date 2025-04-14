@@ -7,18 +7,17 @@ class Gaus(nn.Module):
     def __init__(
         self,
         x: torch.Tensor,
-        alpha_b2b: torch.Tensor,
         sigma_b2b: torch.Tensor,
-        N_scale=5000,
-        mu_scale=0.006,
-        sigma_scale=0.004,
+        N_scale=6000,
+        mu_scale=0.0033,
+        sigma_scale=0.0023,
     ):
         super(Gaus, self).__init__()
         self.x = x
         self.N = nn.Parameter(torch.tensor(400000) / N_scale)
         self.mu = nn.Parameter(torch.tensor(0.0) / mu_scale)
         self.sigma = nn.Parameter(torch.tensor(1.0) / sigma_scale)
-        self.alpha = nn.Parameter(alpha_b2b / sigma_b2b)
+        self.alpha = nn.Parameter(torch.zeros_like(sigma_b2b))
         self.N_scale = N_scale
         self.mu_scale = mu_scale
         self.sigma_scale = sigma_scale
@@ -68,19 +67,19 @@ class Loss(nn.Module):
         self,
         x: torch.Tensor,
         n_obs: torch.Tensor,
-        b2b: torch.Tensor,
         b2b_sigma: torch.Tensor,
     ):
         super(Loss, self).__init__()
         self.n_obs = n_obs
-        self.gaus = Gaus(x, b2b, b2b_sigma)
+        self.gaus = Gaus(x, b2b_sigma)
 
     def forward(self):
         n_exp = self.gaus()
-        # p2 = self.n_obs * torch.log(self.n_obs / n_exp)
-        # ll = torch.sum(n_exp - self.n_obs + p2)
+        p2 = self.n_obs * torch.log(self.n_obs / n_exp)
+        ll = torch.sum(n_exp - self.n_obs + p2)
         pull = self.gaus.alpha**2
-        return (((n_exp - self.n_obs) ** 2 / self.n_obs) + pull).sum()
+        return ll + pull.sum()
+        # return (((n_exp - self.n_obs) ** 2 / self.n_obs) + pull).sum()
         # return (pull + self.gaus.N + self.gaus.mu + self.gaus.sigma).sum()
 
     def update(self, N, mu, sigma, b2b):
