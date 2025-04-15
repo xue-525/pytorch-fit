@@ -8,15 +8,18 @@ class Gaus(nn.Module):
         self,
         x: torch.Tensor,
         sigma_b2b: torch.Tensor,
+        N=400000,
+        mu=0,
+        sigma=1,
         N_scale=6000,
         mu_scale=0.0033,
         sigma_scale=0.0023,
     ):
         super(Gaus, self).__init__()
         self.x = x
-        self.N = nn.Parameter(torch.tensor(400000) / N_scale)
-        self.mu = nn.Parameter(torch.tensor(0.0) / mu_scale)
-        self.sigma = nn.Parameter(torch.tensor(1.0) / sigma_scale)
+        self.N = nn.Parameter(torch.tensor(N) / N_scale)
+        self.mu = nn.Parameter(torch.tensor(mu) / mu_scale)
+        self.sigma = nn.Parameter(torch.tensor(sigma) / sigma_scale)
         self.alpha = nn.Parameter(torch.zeros_like(sigma_b2b))
         self.N_scale = N_scale
         self.mu_scale = mu_scale
@@ -35,10 +38,10 @@ class Gaus(nn.Module):
             * torch.exp(-0.5 * ((self.x - mu) / sigma) ** 2)
             * self.w
         )
-        with torch.no_grad():
-            logger.debug(
-                f"{N} {mu} {sigma} {self.alpha} {b2b} {n_exp} {n_exp * (1 + b2b)}"
-            )
+        # with torch.no_grad():
+        #     logger.debug(
+        #         f"{N} {mu} {sigma} {self.alpha} {b2b} {n_exp} {n_exp * (1 + b2b)}"
+        #     )
         return n_exp * (1 + b2b)
 
     def update(self, N, mu, sigma, b2b):
@@ -68,10 +71,13 @@ class Loss(nn.Module):
         x: torch.Tensor,
         n_obs: torch.Tensor,
         b2b_sigma: torch.Tensor,
+        N=400000,
+        mu=0,
+        sigma=1,
     ):
         super(Loss, self).__init__()
         self.n_obs = n_obs
-        self.gaus = Gaus(x, b2b_sigma)
+        self.gaus = Gaus(x, b2b_sigma, N, mu, sigma)
 
     def forward(self):
         n_exp = self.gaus()
