@@ -35,10 +35,10 @@ class Gaus(nn.Module):
             * torch.exp(-0.5 * ((self.x - mu) / sigma) ** 2)
             * self.w
         )
-        with torch.no_grad():
-            logger.debug(
-                f"{N} {mu} {sigma} {self.alpha} {b2b} {n_exp} {n_exp * (1 + b2b)}"
-            )
+        # with torch.no_grad():
+        #     logger.debug(
+        #         f"{N} {mu} {sigma} {self.alpha} {b2b} {n_exp} {n_exp * (1 + b2b)}"
+        #     )
         return n_exp * (1 + b2b)
 
     def update(self, N, mu, sigma, b2b):
@@ -78,8 +78,8 @@ class Loss(nn.Module):
         p2 = self.n_obs * torch.log(self.n_obs / n_exp)
         ll = torch.sum(n_exp - self.n_obs + p2)
         pull = self.gaus.alpha**2
-        return ll + pull.sum()
-        # return (((n_exp - self.n_obs) ** 2 / self.n_obs) + pull).sum()
+        # return ll + pull.sum()
+        return (((n_exp - self.n_obs) ** 2 / self.n_obs) + pull).sum()
         # return (pull + self.gaus.N + self.gaus.mu + self.gaus.sigma).sum()
 
     def update(self, N, mu, sigma, b2b):
