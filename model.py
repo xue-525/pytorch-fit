@@ -93,7 +93,7 @@ class Loss(nn.Module):
 
         plt.subplots()
         with torch.no_grad():
-            plt.plot(self.gaus.x.cpu(), self.n_obs.cpu(), label="Observed")
-            plt.plot(self.gaus.x.cpu(), self.gaus().cpu(), label="Expected")
+            plt.plot(self.gaus.x.cpu(), self.n_obs.cpu(), label="Observed spectrum")
+            plt.plot(self.gaus.x.cpu(), self.gaus().cpu(), label="Expected spectrum")
         plt.legend()
         plt.show()
