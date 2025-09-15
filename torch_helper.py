@@ -72,8 +72,8 @@ def compute_hessian(loss_fn):
     return hessian
 
 
-def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-4, use_edm=False, 
-        edm_tolerance=1e-4, edm_method='approximate', use_scheduler=False,
+def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-2, use_edm=False, 
+        edm_tolerance=1e-7, edm_method='approximate', use_scheduler=False,
         scheduler_type='plateau', scheduler_params=None):
     """
     使用SGD进行拟合，可选择使用EDM收敛判断
@@ -178,6 +178,7 @@ def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-4, use_edm=False,
     y = []
     t = []
     lr = []
+    edm_values = []  # 记录每次迭代的EDM值
     
     # 初始化EDM收敛检查器
     if use_edm:
@@ -192,7 +193,8 @@ def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-4, use_edm=False,
         loss.backward()
         
         # EDM收敛检查（类似iMinuit的方式）
-        if use_edm and i > 0 and i % 10 == 0:  # 每10次迭代检查一次
+        current_edm = None
+        if use_edm and i > 0:  # 从第1次迭代开始计算EDM
             # 收集所有参数的梯度
             gradients = []
             params = []
@@ -251,32 +253,34 @@ def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-4, use_edm=False,
                 if len(y) >= 3:
                     edm_from_loss = edm_checker.compute_edm_from_loss_history(y[-3:])
                     # 综合主要方法和损失历史方法
-                    edm = 0.8 * edm_primary + 0.2 * edm_from_loss
+                    current_edm = 0.8 * edm_primary + 0.2 * edm_from_loss
                 else:
-                    edm = edm_primary
+                    current_edm = edm_primary
                 
-                edm_history.append(edm)
+                edm_history.append(current_edm)
                 
-                # 检查是否收敛
-                converged, status = edm_checker.check_convergence(edm)
-                
-                # 定期输出状态
-                if i % 100 == 0 or converged:
-                    logger.info(
-                        f"Iter {i}: Loss={loss.item():.6f}, "
-                        f"EDM={edm:.6e} (method={edm_method}), {status}"
-                    )
-                
-                if converged:
-                    logger.info(
-                        f"✓ EDM收敛于第 {i} 次迭代 (method={edm_method}): {status}"
-                    )
-                    # 记录最后一次迭代的数据
-                    x.append(i)
-                    t.append(time.time() - t0)
-                    y.append(loss.item())
-                    lr.append(optimizer.param_groups[0]["lr"])
-                    break
+                # 检查是否收敛（每10次迭代检查一次）
+                if i % 10 == 0:
+                    converged, status = edm_checker.check_convergence(current_edm)
+                    
+                    # 定期输出状态
+                    if i % 100 == 0 or converged:
+                        logger.info(
+                            f"Iter {i}: Loss={loss.item():.6f}, "
+                            f"EDM={current_edm:.6e} (method={edm_method}), {status}"
+                        )
+                    
+                    if converged:
+                        logger.info(
+                            f"✓ EDM收敛于第 {i} 次迭代 (method={edm_method}): {status}"
+                        )
+                        # 记录最后一次迭代的数据
+                        x.append(i)
+                        t.append(time.time() - t0)
+                        y.append(loss.item())
+                        lr.append(optimizer.param_groups[0]["lr"])
+                        edm_values.append(current_edm)
+                        break
         
         optimizer.step()
         
@@ -294,6 +298,12 @@ def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-4, use_edm=False,
         y.append(loss.item())
         lr.append(optimizer.param_groups[0]["lr"])
         
+        # 记录EDM值（如果计算了的话）
+        if current_edm is not None:
+            edm_values.append(current_edm)
+        else:
+            edm_values.append(None)  # 占位符，表示未计算EDM
+        
         # 保留原有的简单收敛判断（作为备用）
         if not use_edm and len(y) >= 2 and np.abs(y[-1] - y[-2]) < 1e-7:
             break
@@ -301,4 +311,4 @@ def fit(x, n_obs, b2b_sigma, n_iter=100, lr=1e-4, use_edm=False,
     if use_edm and edm_history:
         logger.info(f"最终EDM: {edm_history[-1]:.6e} (method={edm_method})")
 
-    return x, y, t, lr, poisson
+    return x, y, t, lr, poisson, edm_values
