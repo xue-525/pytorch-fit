@@ -31,10 +31,10 @@ def compare_edm_methods():
     start_time = time.time()
     x1, y1, t1, lr1, model1 = fit(
         x, n_obs, b2b_sigma, 
-        n_iter=10000, 
-        lr=1e-4,
+        n_iter=100000, 
+        lr=1e-2,
         use_edm=True,
-        edm_tolerance=1e-4,
+        edm_tolerance=1e-7,
         edm_method='approximate'
     )
     time1 = time.time() - start_time
@@ -55,10 +55,10 @@ def compare_edm_methods():
     start_time = time.time()
     x2, y2, t2, lr2, model2 = fit(
         x, n_obs, b2b_sigma, 
-        n_iter=10000, 
-        lr=1e-4,
+        n_iter=100000, 
+        lr=1e-2,
         use_edm=True,
-        edm_tolerance=1e-4,
+        edm_tolerance=1e-7,
         edm_method='exact'
     )
     time2 = time.time() - start_time
@@ -78,10 +78,10 @@ def compare_edm_methods():
     start_time = time.time()
     x3, y3, t3, lr3, model3 = fit(
         x, n_obs, b2b_sigma, 
-        n_iter=10000, 
-        lr=1e-4,
+        n_iter=100000, 
+        lr=1e-2,
         use_edm=True,
-        edm_tolerance=1e-4,
+        edm_tolerance=1e-7,
         edm_method='hybrid'
     )
     time3 = time.time() - start_time
@@ -307,10 +307,10 @@ def compare_learning_rate_methods():
     start_time = time.time()
     x1, y1, t1, lr1, model1 = fit(
         x, n_obs, b2b_sigma, 
-        n_iter=10000, 
-        lr=1e-4,
+        n_iter=100000, 
+        lr=1e-2,
         use_edm=True,
-        edm_tolerance=1e-4,
+        edm_tolerance=1e-7,
         edm_method='approximate',
         use_scheduler=False  # Fixed learning rate
     )
@@ -332,10 +332,10 @@ def compare_learning_rate_methods():
     start_time = time.time()
     x2, y2, t2, lr2, model2 = fit(
         x, n_obs, b2b_sigma, 
-        n_iter=10000, 
-        lr=1e-4,  # Initial learning rate
+        n_iter=100000, 
+        lr=1e-2,  # Initial learning rate
         use_edm=True,
-        edm_tolerance=1e-4,
+        edm_tolerance=1e-7,
         edm_method='approximate',
         use_scheduler=True,
         scheduler_type='plateau',
@@ -358,10 +358,10 @@ def compare_learning_rate_methods():
     start_time = time.time()
     x3, y3, t3, lr3, model3 = fit(
         x, n_obs, b2b_sigma, 
-        n_iter=10000, 
-        lr=1e-4,  # Initial learning rate
+        n_iter=100000, 
+        lr=1e-2,  # Initial learning rate
         use_edm=True,
-        edm_tolerance=1e-4,
+        edm_tolerance=1e-7,
         edm_method='approximate',
         use_scheduler=True,
         scheduler_type='cosine',
