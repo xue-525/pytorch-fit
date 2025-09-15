@@ -1,7 +1,7 @@
 import torch.nn as nn
 import torch
 from loguru import logger
-
+torch.set_default_dtype(torch.float64)
 
 class Gaus(nn.Module):
     def __init__(
@@ -17,7 +17,7 @@ class Gaus(nn.Module):
         self.N = nn.Parameter(torch.tensor(400000) / N_scale)
         self.mu = nn.Parameter(torch.tensor(0.0) / mu_scale)
         self.sigma = nn.Parameter(torch.tensor(1.0) / sigma_scale)
-        self.alpha = nn.Parameter(torch.zeros_like(sigma_b2b))
+        self.alpha = nn.Parameter(torch.zeros_like(sigma_b2b)/sigma_b2b)
         self.N_scale = N_scale
         self.mu_scale = mu_scale
         self.sigma_scale = sigma_scale

@@ -24,7 +24,7 @@ class Helper:
         self.loss.gaus.update(N, mu, sigma, b2b)
         # logger.info(f"n1 {self.n1}")
         # logger.debug(f"{args}")
-        # self.n1 += 1
+        self.n1 += 1
         chi2 = self.loss().item()
         t = time.perf_counter()
         self.x.append(self.n1 + self.n2)
@@ -38,7 +38,7 @@ class Helper:
         self.loss.gaus.update(N, mu, sigma, b2b)
         # logger.info(f"n2 {self.n2}")
         # logger.debug(f"{args}")
-        # self.n2 += 1
+        self.n2 += 1
         self.loss.zero_grad()
         self.loss().backward()
         grad = self.loss.gaus.grad()

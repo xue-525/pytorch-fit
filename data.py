@@ -4,7 +4,7 @@ import torch
 
 
 def generate_data(
-    num_samples=400000, mu=0, sigma=1, b2b_sigma=0.03, bins=4000, L=-3, R=3, seed=42
+    num_samples=400000, mu=0, sigma=1, b2b_sigma=0.03, bins=200, L=-3, R=3, seed=42
 ):
     edges = np.linspace(L, R, bins + 1)
     cdfs = norm.cdf(edges, loc=mu, scale=sigma)
