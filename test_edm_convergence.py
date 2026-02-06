@@ -53,17 +53,13 @@ def compare_edm_methods():
     # Method 2: Exact EDM calculation
     logger.info("\nMethod 2: Exact EDM calculation (accurate, full Hessian matrix)")
     start_time = time.time()
-
-
-    # 自定义L-BFGS参数
     x2, y2, t2, lr2, model2, edm2 = fit(
-        x, n_obs, b2b_sigma,
-        n_iter=100,
-        lr=1.0,  # L-BFGS通常使用较大的学习率
-        lbfgs_max_iter=20,
-        lbfgs_line_search_fn='strong_wolfe',  # 使用强Wolfe线搜索
+        x, n_obs, b2b_sigma, 
+        n_iter=100000, 
+        lr=1e-2,
         use_edm=True,
-        edm_tolerance=1e-7
+        edm_tolerance=1e-7,
+        edm_method='exact'
     )
     time2 = time.time() - start_time
     
