@@ -19,7 +19,7 @@ def compare_edm_methods():
     torch.set_default_dtype(torch.float64)
     
     # Generate test data
-    x, n_obs, N_true, mu_true, sigma_true, b2b_true, b2b_sigma = generate_data(bins=200,seed=1)
+    x, n_obs, N_true, mu_true, sigma_true, b2b_true, b2b_sigma = generate_data(bins=200,seed=0)
     
     logger.info("="*60)
     logger.info("Comparing Different EDM Calculation Methods")
@@ -252,12 +252,12 @@ def plot_edm_vs_iterations(x1, y1, edm1, x2, y2, edm2, x3, y3, edm3):
     
     # EDM曲线 - 使用实线，颜色鲜明
     plt.plot(x1_valid, edm1_valid, color='#1f77b4', linestyle='-', label='Approximate EDM', alpha=0.9, linewidth=3)
-    # plt.plot(x2_valid, edm2_valid, color='#ff7f0e', linestyle='-', label='1/2g^T*H^(-1)*g EDM', alpha=0.9, linewidth=3)
+    plt.plot(x2_valid, edm2_valid, color='#ff7f0e', linestyle='-', label='1/2g^T*H^(-1)*g EDM', alpha=0.9, linewidth=3)
     # plt.plot(x3_valid, edm3_valid, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)  # 注释掉hybrid方法
     
     # Loss曲线 - 使用虚线，不同颜色
     plt.plot(x1, y1, color='#2ca02c', linestyle='--', label='Approximate Loss', alpha=0.8, linewidth=2.5)
-    # plt.plot(x2, y2, color='#d62728', linestyle='--', label='1/2g^T*H^(-1)*g Loss', alpha=0.8, linewidth=2.5)    
+    plt.plot(x2, y2, color='#d62728', linestyle='--', label='1/2g^T*H^(-1)*g Loss', alpha=0.8, linewidth=2.5)    
     # 添加收敛阈值线
     plt.axhline(y=1e-7, color='black', linestyle='--', alpha=0.5, label='EDM Tolerance (1e-7)')
     # plt.axhline(y=1e-6, color='gray', linestyle=':', alpha=0.5, label='High Precision (1e-6)')
