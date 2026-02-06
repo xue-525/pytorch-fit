@@ -9,6 +9,75 @@ from typing import Tuple, Optional
 from loguru import logger
 
 
+class DiagEDMTracker:
+    """
+    对角Hessian近似的EDM跟踪器
+    
+    使用类似Adam优化器的二阶矩估计来近似Hessian的对角元素
+    """
+    def __init__(self, param_shape, beta2=0.999, eps=1e-8):
+        """
+        Parameters:
+        -----------
+        param_shape : tuple or int
+            参数形状
+        beta2 : float
+            二阶矩估计的指数衰减率，默认0.999
+        eps : float
+            数值稳定性的小常数，默认1e-8
+        """
+        if isinstance(param_shape, int):
+            param_shape = (param_shape,)
+        self.v = torch.zeros(param_shape, dtype=torch.float64)  # 二阶矩估计
+        self.beta2 = beta2
+        self.eps = eps
+        self.t = 0
+
+    def update(self, grad):
+        """
+        更新二阶矩估计
+        
+        Parameters:
+        -----------
+        grad : torch.Tensor
+            当前梯度
+            
+        Returns:
+        --------
+        torch.Tensor : 偏差校正后的二阶矩估计
+        """
+        # 确保梯度与v的形状匹配
+        if grad.shape != self.v.shape:
+            # 如果形状不匹配，重新初始化
+            self.v = torch.zeros_like(grad, dtype=torch.float64)
+        
+        self.t += 1
+        self.v = self.beta2 * self.v + (1 - self.beta2) * (grad**2)
+        
+        # 偏差校正
+        v_hat = self.v / (1 - self.beta2**self.t)
+        return v_hat
+
+    def compute_edm(self, grad, v_hat):
+        """
+        计算对角近似EDM
+        
+        EDM_diag ≈ 0.5 * sum( g_i^2 / (v_hat_i + eps) )
+        
+        Parameters:
+        -----------
+        grad : torch.Tensor
+            当前梯度
+        v_hat : torch.Tensor
+            偏差校正后的二阶矩估计
+            
+        Returns:
+        --------
+        float : EDM值
+        """
+        return 0.5 * torch.sum(grad**2 / (v_hat + self.eps)).item()
+
+
 class EDMConvergence:
     """
     EDM (Estimated Distance to Minimum) 收敛判断类
@@ -53,6 +122,7 @@ class EDMConvergence:
         self.tolerance = tolerance
         self.up = up
         self.history = []
+        self.diag_tracker = None  # 对角Hessian跟踪器
         
     def compute_edm(self, 
                    gradient: torch.Tensor, 
@@ -111,11 +181,12 @@ class EDMConvergence:
                                parameters: torch.Tensor,
                                learning_rate: float) -> float:
         """
-        使用近似方法计算EDM（适用于SGD等一阶优化器）
+        使用修正的近似方法计算EDM（基于对角Hessian近似）
         
-        当无法获得精确Hessian时，使用以下近似：
-        - 假设Hessian是对角矩阵
-        - 使用学习率信息来估计曲率
+        修正说明：
+        1. 移除了错误的 learning_rate * ||g||² 公式
+        2. 使用对角Hessian近似，基于Adam风格的二阶矩估计
+        3. 提供回退方案当跟踪器未初始化时
         
         Parameters:
         -----------
@@ -124,7 +195,7 @@ class EDMConvergence:
         parameters : torch.Tensor
             当前参数值
         learning_rate : float
-            当前学习率
+            当前学习率（用于回退方案）
         
         Returns:
         --------
@@ -132,20 +203,45 @@ class EDMConvergence:
         """
         g = gradient.flatten()
         
-        # 近似方法1：使用梯度范数和学习率
-        # 假设 H ≈ (1/lr) * I，则 H^(-1) ≈ lr * I
-        edm_approx1 = 0.5 * learning_rate * torch.sum(g**2).item()
+        # 初始化对角跟踪器（如果还没有）
+        if self.diag_tracker is None:
+            self.diag_tracker = DiagEDMTracker(g.shape)
+            
+        # 使用对角Hessian近似方法（推荐）
+        try:
+            v_hat = self.diag_tracker.update(g)
+            edm = self.diag_tracker.compute_edm(g, v_hat)
+            
+            # 数值稳定性检查
+            if torch.isnan(torch.tensor(edm)) or torch.isinf(torch.tensor(edm)) or edm <= 0:
+                raise ValueError("EDM calculation resulted in invalid value")
+                
+        except Exception as e:
+            # 回退方案：使用梯度范数的保守估计
+            logger.warning(f"对角Hessian近似失败，使用回退方案: {e}")
+            
+            # 回退方法1：简单的梯度范数估计
+            edm_fallback1 = 0.5 * torch.norm(g).item()
+            
+            # 回退方法2：考虑参数规模的相对估计
+            param_norm = torch.norm(parameters.flatten())
+            if param_norm > 1e-8:
+                relative_grad_norm = torch.norm(g).item() / param_norm.item()
+                edm_fallback2 = 0.5 * relative_grad_norm * param_norm.item() * 0.1
+            else:
+                edm_fallback2 = edm_fallback1
+            
+            # 使用更保守的估计
+            edm = min(edm_fallback1, edm_fallback2)
+            
+            # 对于大学习率，应用额外的保守因子
+            if learning_rate > 1.0:
+                edm *= min(1.0, 1.0 / learning_rate)
         
-        # 近似方法2：使用参数的相对变化
-        # 估计的参数更新步长
-        param_update = learning_rate * g
-        relative_change = torch.norm(param_update) / (torch.norm(parameters.flatten()) + 1e-8)
+        # 确保EDM值在合理范围内
+        edm = max(edm, 1e-12)  # 避免过小的值
+        edm = min(edm, 1e6)    # 避免过大的值
         
-        # 组合两种近似
-        edm = edm_approx1 * (1 + relative_change.item())
-        
-        # 注意：EDM的标准定义不包含UP值
-        # UP值在收敛判断时使用：EDM < tolerance * 2 * UP
         return edm
     
     def compute_edm_from_loss_history(self, 

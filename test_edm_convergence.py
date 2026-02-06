@@ -19,7 +19,7 @@ def compare_edm_methods():
     torch.set_default_dtype(torch.float64)
     
     # Generate test data
-    x, n_obs, N_true, mu_true, sigma_true, b2b_true, b2b_sigma = generate_data(bins=200)
+    x, n_obs, N_true, mu_true, sigma_true, b2b_true, b2b_sigma = generate_data(bins=200,seed=1)
     
     logger.info("="*60)
     logger.info("Comparing Different EDM Calculation Methods")
@@ -34,7 +34,7 @@ def compare_edm_methods():
         n_iter=100000, 
         lr=1e-2,
         use_edm=True,
-        edm_tolerance=1e-7,
+        edm_tolerance=1e-8,
         edm_method='approximate'
     )
     time1 = time.time() - start_time
@@ -53,13 +53,17 @@ def compare_edm_methods():
     # Method 2: Exact EDM calculation
     logger.info("\nMethod 2: Exact EDM calculation (accurate, full Hessian matrix)")
     start_time = time.time()
+
+
+    # 自定义L-BFGS参数
     x2, y2, t2, lr2, model2, edm2 = fit(
-        x, n_obs, b2b_sigma, 
-        n_iter=100000, 
-        lr=1e-2,
+        x, n_obs, b2b_sigma,
+        n_iter=100,
+        lr=1.0,  # L-BFGS通常使用较大的学习率
+        lbfgs_max_iter=20,
+        lbfgs_line_search_fn='strong_wolfe',  # 使用强Wolfe线搜索
         use_edm=True,
-        edm_tolerance=1e-7,
-        edm_method='exact'
+        edm_tolerance=1e-7
     )
     time2 = time.time() - start_time
     
@@ -73,28 +77,31 @@ def compare_edm_methods():
     logger.info(f"Final loss: {y2[-1]:.6f}")
     logger.info(f"Fitted parameters: N={N2:.2f}, mu={mu2:.6f}, sigma={sigma2:.6f}")
     
-    # Method 3: Hybrid EDM calculation
-    logger.info("\nMethod 3: Hybrid EDM calculation (combines approximate and exact methods)")
-    start_time = time.time()
-    x3, y3, t3, lr3, model3, edm3 = fit(
-        x, n_obs, b2b_sigma, 
-        n_iter=100000, 
-        lr=1e-2,
-        use_edm=True,
-        edm_tolerance=1e-7,
-        edm_method='hybrid'
-    )
-    time3 = time.time() - start_time
+    # # Method 3: Hybrid EDM calculation
+    # logger.info("\nMethod 3: Hybrid EDM calculation (combines approximate and exact methods)")
+    # start_time = time.time()
+    # x3, y3, t3, lr3, model3, edm3 = fit(
+    #     x, n_obs, b2b_sigma, 
+    #     n_iter=100000, 
+    #     lr=1e-2,
+    #     use_edm=True,
+    #     edm_tolerance=1e-7,
+    #     edm_method='hybrid'
+    # )
+    # time3 = time.time() - start_time
     
-    with torch.no_grad():
-        N3 = model3.gaus.N.item() * model3.gaus.N_scale
-        mu3 = model3.gaus.mu.item() * model3.gaus.mu_scale
-        sigma3 = model3.gaus.sigma.item() * model3.gaus.sigma_scale
+    # with torch.no_grad():
+    #     N3 = model3.gaus.N.item() * model3.gaus.N_scale
+    #     mu3 = model3.gaus.mu.item() * model3.gaus.mu_scale
+    #     sigma3 = model3.gaus.sigma.item() * model3.gaus.sigma_scale
     
-    logger.info(f"Iterations: {len(x3)}")
-    logger.info(f"Time: {time3:.4f} seconds")
-    logger.info(f"Final loss: {y3[-1]:.6f}")
-    logger.info(f"Fitted parameters: N={N3:.2f}, mu={mu3:.6f}, sigma={sigma3:.6f}")
+    # logger.info(f"Iterations: {len(x3)}")
+    # logger.info(f"Time: {time3:.4f} seconds")
+    # logger.info(f"Final loss: {y3[-1]:.6f}")
+    # logger.info(f"Fitted parameters: N={N3:.2f}, mu={mu3:.6f}, sigma={sigma3:.6f}")
+    
+    # 为了保持代码结构，创建空的占位符
+    x3, y3, t3, lr3, model3, edm3, time3 = [], [], [], [], None, [], 0
     
     # Summary comparison
     logger.info("\n" + "="*60)
@@ -110,7 +117,7 @@ def compare_edm_methods():
     
     N_sigma1, mu_sigma1, sigma_sigma1 = calc_errors(N1, mu1, sigma1)
     N_sigma2, mu_sigma2, sigma_sigma2 = calc_errors(N2, mu2, sigma2)
-    N_sigma3, mu_sigma3, sigma_sigma3 = calc_errors(N3, mu3, sigma3)
+    # N_sigma3, mu_sigma3, sigma_sigma3 = calc_errors(N3, mu3, sigma3)
     
     def cal_criterion(N_sigma, mu_sigma, sigma_sigma, y):
         N_sigma_sq = N_sigma**2
@@ -125,7 +132,7 @@ def compare_edm_methods():
             
     cal_criterion(N_sigma1, mu_sigma1, sigma_sigma1, y1)
     cal_criterion(N_sigma2, mu_sigma2, sigma_sigma2, y2)
-    cal_criterion(N_sigma3, mu_sigma3, sigma_sigma3, y3)
+    # cal_criterion(N_sigma3, mu_sigma3, sigma_sigma3, y3)
     
     logger.info(f"Method 1 (Approximate): {len(x1):5d} iter, {time1:6.2f}s, loss {y1[-1]:8.4f}")
     logger.info(f"  Parameter errors: N={N_sigma1:.2f}σ, mu={mu_sigma1:.2f}σ, sigma={sigma_sigma1:.2f}σ")
@@ -133,15 +140,15 @@ def compare_edm_methods():
     logger.info(f"Method 2 (Exact):       {len(x2):5d} iter, {time2:6.2f}s, loss {y2[-1]:8.4f}")
     logger.info(f"  Parameter errors: N={N_sigma2:.2f}σ, mu={mu_sigma2:.2f}σ, sigma={sigma_sigma2:.2f}σ")
     
-    logger.info(f"Method 3 (Hybrid):      {len(x3):5d} iter, {time3:6.2f}s, loss {y3[-1]:8.4f}")
-    logger.info(f"  Parameter errors: N={N_sigma3:.2f}σ, mu={mu_sigma3:.2f}σ, sigma={sigma_sigma3:.2f}σ")
+    # logger.info(f"Method 3 (Hybrid):      {len(x3):5d} iter, {time3:6.2f}s, loss {y3[-1]:8.4f}")
+    # logger.info(f"  Parameter errors: N={N_sigma3:.2f}σ, mu={mu_sigma3:.2f}σ, sigma={sigma_sigma3:.2f}σ")
     
     # Plot convergence curves separately
     plot_loss_vs_iterations(x1, y1, x2, y2, x3, y3)
     plot_loss_vs_time(t1, y1, t2, y2, t3, y3)
     plot_learning_rate_schedule(x1, lr1, x2, lr2, x3, lr3)
     # plot_parameter_errors(N_sigma1, mu_sigma1, sigma_sigma1, N_sigma2, mu_sigma2, sigma_sigma2, N_sigma3, mu_sigma3, sigma_sigma3)
-    plot_edm_vs_iterations(x1, edm1, x2, edm2, x3, edm3)
+    plot_edm_vs_iterations(x1, y1, edm1, x2, y2, edm2, x3, y3, edm3)
     
     return {
         'approximate': (x1, y1, t1, lr1, model1, time1, edm1),
@@ -155,7 +162,7 @@ def plot_loss_vs_iterations(x1, y1, x2, y2, x3, y3):
     plt.figure(figsize=(10, 6))
     plt.plot(x1, y1, 'b-', label='Approximate EDM', alpha=0.8, linewidth=2)
     plt.plot(x2, y2, 'r-', label='Exact EDM', alpha=0.8, linewidth=2)
-    plt.plot(x3, y3, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
+    # plt.plot(x3, y3, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
     plt.xlabel('Iteration Number')
     plt.ylabel('Loss Function')
     plt.yscale('log')
@@ -172,7 +179,7 @@ def plot_loss_vs_time(t1, y1, t2, y2, t3, y3):
     plt.figure(figsize=(10, 6))
     plt.plot(t1, y1, 'b-', label='Approximate EDM', alpha=0.8, linewidth=2)
     plt.plot(t2, y2, 'r-', label='Exact EDM', alpha=0.8, linewidth=2)
-    plt.plot(t3, y3, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
+    # plt.plot(t3, y3, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
     plt.xlabel('Time (seconds)')
     plt.ylabel('Loss Function')
     plt.yscale('log')
@@ -189,7 +196,7 @@ def plot_learning_rate_schedule(x1, lr1, x2, lr2, x3, lr3):
     plt.figure(figsize=(10, 6))
     plt.plot(x1, lr1, 'b-', label='Approximate EDM', alpha=0.8, linewidth=2)
     plt.plot(x2, lr2, 'r-', label='Exact EDM', alpha=0.8, linewidth=2)
-    plt.plot(x3, lr3, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
+    # plt.plot(x3, lr3, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
     plt.xlabel('Iteration Number')
     plt.ylabel('Learning Rate')
     plt.yscale('log')
@@ -228,8 +235,9 @@ def plot_parameter_errors(N_sigma1, mu_sigma1, sigma_sigma1, N_sigma2, mu_sigma2
     plt.show()
 
 
-def plot_edm_vs_iterations(x1, edm1, x2, edm2, x3, edm3):
-    """Plot EDM values vs iteration number"""
+def plot_edm_vs_iterations(x1, y1, edm1, x2, y2, edm2, x3, y3, edm3):
+    """Plot EDM values and loss function vs iteration number"""
+    plt.style.use('Paper.mplstyle')
     plt.figure(figsize=(12, 8))
     
     # 过滤掉None值并创建有效的数据点
@@ -241,65 +249,74 @@ def plot_edm_vs_iterations(x1, edm1, x2, edm2, x3, edm3):
     
     x1_valid, edm1_valid = filter_edm_data(x1, edm1)
     x2_valid, edm2_valid = filter_edm_data(x2, edm2)
-    x3_valid, edm3_valid = filter_edm_data(x3, edm3)
+    # x3_valid, edm3_valid = filter_edm_data(x3, edm3)  # 注释掉hybrid方法
     
-    # 绘制EDM曲线
-    plt.subplot(2, 1, 1)
-    plt.plot(x1_valid, edm1_valid, 'b-', label='Approximate EDM', alpha=0.8, linewidth=2)
-    plt.plot(x2_valid, edm2_valid, 'r-', label='Exact EDM', alpha=0.8, linewidth=2)
-    plt.plot(x3_valid, edm3_valid, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
+    # 子图1：EDM曲线和Loss曲线
+    plt.subplot(1, 1, 1)
     
+    # EDM曲线 - 使用实线，颜色鲜明
+    plt.plot(x1_valid, edm1_valid, color='#1f77b4', linestyle='-', label='Approximate EDM', alpha=0.9, linewidth=3)
+    # plt.plot(x2_valid, edm2_valid, color='#ff7f0e', linestyle='-', label='1/2g^T*H^(-1)*g EDM', alpha=0.9, linewidth=3)
+    # plt.plot(x3_valid, edm3_valid, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)  # 注释掉hybrid方法
+    
+    # Loss曲线 - 使用虚线，不同颜色
+    plt.plot(x1, y1, color='#2ca02c', linestyle='--', label='Approximate Loss', alpha=0.8, linewidth=2.5)
+    # plt.plot(x2, y2, color='#d62728', linestyle='--', label='1/2g^T*H^(-1)*g Loss', alpha=0.8, linewidth=2.5)    
     # 添加收敛阈值线
     plt.axhline(y=1e-7, color='black', linestyle='--', alpha=0.5, label='EDM Tolerance (1e-7)')
-    plt.axhline(y=1e-6, color='gray', linestyle=':', alpha=0.5, label='High Precision (1e-6)')
-    plt.axhline(y=1e-5, color='lightgray', linestyle=':', alpha=0.5, label='Standard (1e-5)')
+    # plt.axhline(y=1e-6, color='gray', linestyle=':', alpha=0.5, label='High Precision (1e-6)')
+    # plt.axhline(y=1e-5, color='lightgray', linestyle=':', alpha=0.5, label='Standard (1e-5)')
     
     plt.xlabel('Iteration Number')
-    plt.ylabel('EDM Value')
+    plt.ylabel('Value (Log Scale)')
     plt.yscale('log')
-    plt.legend()
+    plt.legend(loc='upper right')
     plt.grid(True, alpha=0.3)
-    plt.title('EDM Convergence Curves')
+    plt.title('EDM and Loss Function Convergence Comparison')
     
-    # 绘制EDM的局部放大图（最后1000次迭代）
-    plt.subplot(2, 1, 2)
-    max_iter = max(len(x1_valid), len(x2_valid), len(x3_valid))
-    start_idx = max(0, max_iter - 1000)
+
     
-    # 截取最后1000次迭代的数据
-    def get_last_n(x_data, edm_data, n):
-        if len(x_data) <= n:
-            return x_data, edm_data
-        return x_data[-n:], edm_data[-n:]
+    # # 子图3：EDM的局部放大图（最后1000次迭代）
+    # plt.subplot(3, 1, 3)
+    # max_iter = max(len(x1_valid), len(x2_valid)) if len(x1_valid) > 0 and len(x2_valid) > 0 else 0
     
-    x1_last, edm1_last = get_last_n(x1_valid, edm1_valid, 1000)
-    x2_last, edm2_last = get_last_n(x2_valid, edm2_valid, 1000)
-    x3_last, edm3_last = get_last_n(x3_valid, edm3_valid, 1000)
+    # # 截取最后1000次迭代的数据
+    # def get_last_n(x_data, edm_data, n):
+    #     if len(x_data) <= n:
+    #         return x_data, edm_data
+    #     return x_data[-n:], edm_data[-n:]
     
-    plt.plot(x1_last, edm1_last, 'b-', label='Approximate EDM', alpha=0.8, linewidth=2)
-    plt.plot(x2_last, edm2_last, 'r-', label='Exact EDM', alpha=0.8, linewidth=2)
-    plt.plot(x3_last, edm3_last, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)
+    # if len(x1_valid) > 0:
+    #     x1_last, edm1_last = get_last_n(x1_valid, edm1_valid, 1000)
+    #     plt.plot(x1_last, edm1_last, 'b-', label='Approximate EDM', alpha=0.8, linewidth=2)
     
-    # 添加收敛阈值线
-    plt.axhline(y=1e-7, color='black', linestyle='--', alpha=0.5, label='EDM Tolerance (1e-7)')
-    plt.axhline(y=1e-6, color='gray', linestyle=':', alpha=0.5, label='High Precision (1e-6)')
-    plt.axhline(y=1e-5, color='lightgray', linestyle=':', alpha=0.5, label='Standard (1e-5)')
+    # if len(x2_valid) > 0:
+    #     x2_last, edm2_last = get_last_n(x2_valid, edm2_valid, 1000)
+    #     plt.plot(x2_last, edm2_last, 'r-', label='Exact EDM', alpha=0.8, linewidth=2)
     
-    plt.xlabel('Iteration Number')
-    plt.ylabel('EDM Value')
-    plt.yscale('log')
-    plt.legend()
-    plt.grid(True, alpha=0.3)
-    plt.title('EDM Convergence Curves (Last 1000 Iterations)')
+    # # x3_last, edm3_last = get_last_n(x3_valid, edm3_valid, 1000)  # 注释掉hybrid方法
+    # # plt.plot(x3_last, edm3_last, 'g-', label='Hybrid EDM', alpha=0.8, linewidth=2)  # 注释掉hybrid方法
+    
+    # # 添加收敛阈值线
+    # plt.axhline(y=1e-7, color='black', linestyle='--', alpha=0.5, label='EDM Tolerance (1e-7)')
+    # plt.axhline(y=1e-6, color='gray', linestyle=':', alpha=0.5, label='High Precision (1e-6)')
+    # plt.axhline(y=1e-5, color='lightgray', linestyle=':', alpha=0.5, label='Standard (1e-5)')
+    
+    # plt.xlabel('Iteration Number')
+    # plt.ylabel('EDM Value')
+    # plt.yscale('log')
+    # plt.legend()
+    # plt.grid(True, alpha=0.3)
+    # plt.title('EDM Convergence Curves (Last 1000 Iterations)')
     
     plt.tight_layout()
-    plt.savefig('edm_vs_iterations.png', dpi=150, bbox_inches='tight')
+    plt.savefig('edm_vs_iterations2.png', dpi=150, bbox_inches='tight')
     plt.show()
     
     # 打印EDM统计信息
     print("\nEDM Statistics:")
     print("="*50)
-    for method, edm_data in [("Approximate", edm1_valid), ("Exact", edm2_valid), ("Hybrid", edm3_valid)]:
+    for method, edm_data in [("Approximate", edm1_valid), ("Exact", edm2_valid)]:  # 注释掉hybrid方法
         if edm_data:
             print(f"{method:12s}: Initial EDM = {edm_data[0]:.2e}, Final EDM = {edm_data[-1]:.2e}, "
                   f"Min EDM = {min(edm_data):.2e}, Max EDM = {max(edm_data):.2e}")
@@ -501,7 +518,7 @@ def compare_learning_rate_methods():
     
     # Plot comparison for learning rate methods
     plot_lr_comparison(x1, y1, lr1, x2, y2, lr2, x3, y3, lr3)
-    plot_edm_vs_iterations(x1, edm1, x2, edm2, x3, edm3)
+    plot_edm_vs_iterations(x1, y1, edm1, x2, y2, edm2, x3, y3, edm3)
     
     return {
         'fixed_lr': (x1, y1, t1, lr1, model1, time1, edm1),
@@ -549,7 +566,7 @@ if __name__ == "__main__":
     results_edm = compare_edm_methods()
     
     # Run learning rate method comparison tests
-    results_lr = compare_learning_rate_methods()
+    # results_lr = compare_learning_rate_methods()
     
     # Display EDM physical meaning
     demonstrate_edm_physics()

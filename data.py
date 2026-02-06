@@ -154,7 +154,7 @@ import torch
 #         return generate_data(num_samples, mu, sigma, b2b_sigma, bins, L, R, seed)
 
 def generate_data(
-    num_samples=400000, mu=0, sigma=1, b2b_sigma=0.03, bins=200, L=-3, R=3, seed=1
+    num_samples=400000, mu=0, sigma=1, b2b_sigma=0.03, bins=200, L=-3, R=3, seed=0
 ):
     """
     生成模拟数据
