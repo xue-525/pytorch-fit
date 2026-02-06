@@ -33,9 +33,10 @@ def compare_edm_methods():
         x, n_obs, b2b_sigma, 
         n_iter=100000, 
         lr=1e-2,
+        lbfgs_max_iter=20,
+        lbfgs_line_search_fn='strong_wolfe',  # 使用强Wolfe线搜索
         use_edm=True,
-        edm_tolerance=1e-8,
-        edm_method='approximate'
+        edm_tolerance=1e-9
     )
     time1 = time.time() - start_time
     
@@ -63,7 +64,7 @@ def compare_edm_methods():
         lbfgs_max_iter=20,
         lbfgs_line_search_fn='strong_wolfe',  # 使用强Wolfe线搜索
         use_edm=True,
-        edm_tolerance=1e-7
+        edm_tolerance=1e-9
     )
     time2 = time.time() - start_time
     

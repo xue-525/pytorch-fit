@@ -84,8 +84,8 @@ def fit(
     edm_method="approximate",
     lbfgs_max_iter=20,
     lbfgs_max_eval=None,
-    lbfgs_tolerance_grad=1e-5,
-    lbfgs_tolerance_change=1e-7,
+    lbfgs_tolerance_grad=1e-7,
+    lbfgs_tolerance_change=1e-9,
     lbfgs_history_size=100,
     lbfgs_line_search_fn=None,
 ):
