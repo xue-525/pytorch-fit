@@ -6,7 +6,7 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 from data import generate_data
-from torch_helper import fit
+from torch_helper import fit, compute_param_errors
 from loguru import logger
 import time
 
@@ -69,24 +69,28 @@ def compare_edm_methods():
     logger.info(f"Final loss: {y2[-1]:.6f}")
     logger.info(f"Fitted parameters: N={N2:.2f}, mu={mu2:.6f}, sigma={sigma2:.6f}")
 
+    # Compute parameter errors from Hessian
+    logger.info("\nComputing parameter errors from Hessian...")
+    errors1, cov1 = compute_param_errors(model1)
+    errors2, cov2 = compute_param_errors(model2)
+
     # Summary
     logger.info("\n" + "=" * 60)
     logger.info("Summary")
     logger.info("=" * 60)
 
-    def calc_errors(N_fit, mu_fit, sigma_fit):
-        N_sigma = abs(N_fit - N_true) / 1300
-        mu_sigma = abs(mu_fit - mu_true) / 0.0023
-        sigma_sigma = abs(sigma_fit - sigma_true) / 0.0016
-        return N_sigma, mu_sigma, sigma_sigma
-
-    N_sigma1, mu_sigma1, sigma_sigma1 = calc_errors(N1, mu1, sigma1)
-    N_sigma2, mu_sigma2, sigma_sigma2 = calc_errors(N2, mu2, sigma2)
-
-    logger.info(f"Method 1 (Approximate): {len(x1):5d} iter, {time1:6.2f}s, loss {y1[-1]:8.4f}")
-    logger.info(f"  Parameter errors: N={N_sigma1:.2f}σ, mu={mu_sigma1:.2f}σ, sigma={sigma_sigma1:.2f}σ")
-    logger.info(f"Method 2 (Exact):       {len(x2):5d} iter, {time2:6.2f}s, loss {y2[-1]:8.4f}")
-    logger.info(f"  Parameter errors: N={N_sigma2:.2f}σ, mu={mu_sigma2:.2f}σ, sigma={sigma_sigma2:.2f}σ")
+    for method_name, N_fit, mu_fit, sigma_fit, errs, iters, t, loss_vals in [
+        ("Approximate", N1, mu1, sigma1, errors1, x1, time1, y1),
+        ("Exact", N2, mu2, sigma2, errors2, x2, time2, y2),
+    ]:
+        logger.info(f"\nMethod: {method_name} EDM ({len(iters)} iter, {t:.2f}s, loss {loss_vals[-1]:.4f})")
+        logger.info(f"  Best-fit: N={N_fit:.2f} ± {errs['N']:.2f}, "
+                     f"mu={mu_fit:.6f} ± {errs['mu']:.6f}, "
+                     f"sigma={sigma_fit:.6f} ± {errs['sigma']:.6f}")
+        pull_N = (N_fit - N_true) / errs['N']
+        pull_mu = (mu_fit - mu_true) / errs['mu']
+        pull_sigma = (sigma_fit - sigma_true) / errs['sigma']
+        logger.info(f"  Pull (bestfit-true)/error: N={pull_N:.2f}σ, mu={pull_mu:.2f}σ, sigma={pull_sigma:.2f}σ")
 
     # Plots
     plot_loss_vs_iterations(x1, y1, x2, y2)

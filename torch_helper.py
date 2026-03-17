@@ -56,6 +56,62 @@ def compute_hessian(loss_fn):
     return hessian
 
 
+def compute_param_errors(loss_fn):
+    """
+    Compute parameter errors using the Hessian matrix at the minimum.
+
+    For a chi-square loss: cov = 2 * H^{-1}, then transform to physical
+    parameter space using the Jacobian of the scaling transformation.
+
+    Parameters
+    ----------
+    loss_fn : Loss
+        The loss function object after fitting (at minimum).
+
+    Returns
+    -------
+    dict
+        Parameter errors: {'N': sigma_N, 'mu': sigma_mu, 'sigma': sigma_sigma}
+    torch.Tensor
+        Full covariance matrix in physical parameter space.
+    """
+    hessian = compute_hessian(loss_fn)
+
+    # Symmetrize and regularize
+    H = 0.5 * (hessian + hessian.T)
+    eps = 1e-8
+    H_reg = H + eps * torch.eye(H.shape[0], device=H.device, dtype=H.dtype)
+
+    try:
+        L = torch.linalg.cholesky(H_reg)
+        inv_H = torch.cholesky_inverse(L)
+    except Exception:
+        inv_H = torch.linalg.inv(H_reg)
+
+    # cov = 2 * H^{-1} for chi-square loss
+    cov_int = 2.0 * inv_H
+
+    # Build Jacobian scaling: physical = internal * scale
+    gaus = loss_fn.gaus
+    scales = torch.cat([
+        torch.tensor([gaus.N_scale, gaus.mu_scale, gaus.sigma_scale]),
+        gaus.b2b_scale,
+    ])
+    J = torch.diag(scales)
+
+    # Transform to physical parameter space
+    cov_phys = J @ cov_int @ J.T
+
+    # Extract errors (sqrt of diagonal)
+    errors = torch.sqrt(torch.diag(cov_phys)).detach()
+
+    return {
+        'N': errors[0].item(),
+        'mu': errors[1].item(),
+        'sigma': errors[2].item(),
+    }, cov_phys.detach()
+
+
 def fit(
     x,
     n_obs,
